@@ -3,10 +3,10 @@
       - name: news-classifier-alerts
         rules:
           - alert: NewsClassifierApiDown
-            expr: up{job="news_classifier_api"} == 0 # La condition PromQL qui déclenche l'alerte
-            for: 1m # L'alerte se déclenche si la condition est vraie pendant 1 minute continue
+            expr: up{job="news_classifier_api"} == 0 # The PromQL condition that fires the alert
+            for: 1m # The alert fires if the condition holds for 1 continuous minute
             labels:
-              severity: critical # Label pour la gravité de l'alerte (utile pour filtrer et prioriser)
+              severity: critical # Label for the alert severity (useful for filtering and prioritizing)
             annotations:
-              summary: "L'API de classification de nouvelles est injoignable."
-              description: "Le job 'news_classifier_api' est en statut DOWN (injoignable) depuis plus de 1 minute. Veuillez vérifier le conteneur `news-classifier`."
+              summary: "The news classification API is unreachable."
+              description: "The 'news_classifier_api' job has been DOWN (unreachable) for more than 1 minute. Please check the `news-classifier` container."
