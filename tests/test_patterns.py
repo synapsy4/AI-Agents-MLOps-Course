@@ -170,8 +170,8 @@ def test_setup_llm_reads_model_from_env(monkeypatch):
 
     monkeypatch.setattr(main_module, "load_dotenv", lambda **_: None)
     monkeypatch.setenv("GROQ_API_KEY", "fake-key")
-    monkeypatch.setenv("GROQ_MODEL_NAME", "mon-modele")
-    assert main_module.setup_llm().model_name == "mon-modele"
+    monkeypatch.setenv("GROQ_MODEL_NAME", "my-model")
+    assert main_module.setup_llm().model_name == "my-model"
     monkeypatch.delenv("GROQ_MODEL_NAME")
     assert main_module.setup_llm().model_name == "openai/gpt-oss-20b"
 
