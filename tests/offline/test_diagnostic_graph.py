@@ -43,8 +43,8 @@ def reset_calls():
 def test_graph_compiles_and_runs_with_tool(fake_model):
     llm = fake_model(
         tool_call("PrometheusQuery", {"query": "rate(cpu[5m])"}),
-        AIMessage(content="CPU saturé"),
-        AIMessage(content="Diagnostic final : CPU saturé"),
+        AIMessage(content="CPU saturated"),
+        AIMessage(content="Final diagnosis: CPU saturated"),
     )
     result = build_diagnostic_agent(llm, [PrometheusQuery]).invoke(alert_state())
     assert CALLS == ["rate(cpu[5m])"]
@@ -52,7 +52,7 @@ def test_graph_compiles_and_runs_with_tool(fake_model):
 
 
 def test_conditional_branch_direct_answer_skips_tools(fake_model):
-    llm = fake_model(AIMessage(content="Pas besoin d'outil"), AIMessage(content="Diagnostic final"))
+    llm = fake_model(AIMessage(content="No tool needed"), AIMessage(content="Final diagnosis"))
     result = build_diagnostic_agent(llm, [PrometheusQuery]).invoke(alert_state())
     assert CALLS == []
     assert not any(isinstance(m, ToolMessage) for m in result["messages"])
@@ -62,8 +62,8 @@ def test_tool_loop_stops_when_llm_stops_calling_tools(fake_model):
     llm = fake_model(
         tool_call("PrometheusQuery", {"query": "q1"}, "c1"),
         tool_call("PrometheusQuery", {"query": "q2"}, "c2"),
-        AIMessage(content="assez de données"),
-        AIMessage(content="Diagnostic final"),
+        AIMessage(content="enough data"),
+        AIMessage(content="Final diagnosis"),
     )
     build_diagnostic_agent(llm, [PrometheusQuery]).invoke(alert_state())
     assert CALLS == ["q1", "q2"]
@@ -71,7 +71,7 @@ def test_tool_loop_stops_when_llm_stops_calling_tools(fake_model):
 
 def test_checkpointer_persists_between_two_calls(fake_model):
     """Same mechanism as /resume_diagnosis (chapter 4): invoke(None, config) reloads the checkpoint."""
-    llm = fake_model(AIMessage(content="r1"), AIMessage(content="Diagnostic final"))
+    llm = fake_model(AIMessage(content="r1"), AIMessage(content="Final diagnosis"))
     agent = build_diagnostic_agent(llm, [PrometheusQuery], checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "alert_diagnosis_resume-test-001"}}
 
@@ -79,7 +79,7 @@ def test_checkpointer_persists_between_two_calls(fake_model):
     resumed = agent.invoke(None, config)
 
     assert [m.content for m in resumed["messages"]] == [m.content for m in first["messages"]]
-    assert not agent.get_state({"configurable": {"thread_id": "autre"}}).values
+    assert not agent.get_state({"configurable": {"thread_id": "other"}}).values
 
 
 def test_interrupt_resumed_with_command():
