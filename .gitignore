@@ -11,7 +11,7 @@ env/
 venv/
 .venv/
 
-# Jupyter Notebook checkpointsé&
+# Jupyter Notebook checkpoints
 .ipynb_checkpoints/
 
 # Logs and databases

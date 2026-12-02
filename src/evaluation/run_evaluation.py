@@ -18,7 +18,7 @@ def load_and_sample_dataset(file_path, sample_size):
                     "true_label": data.get("category", "").upper()
                 })
             except json.JSONDecodeError as e:
-                print(f"Avertissement: Ignoré une ligne JSON malformée: {e}")
+                print(f"Warning: skipped a malformed JSON line: {e}")
                 continue
     
     if len(articles) > sample_size:
@@ -26,23 +26,23 @@ def load_and_sample_dataset(file_path, sample_size):
     return articles
 
 if __name__ == "__main__":
-    print(f"Chargement et échantillonnage du dataset depuis : {DATASET_PATH}...")
+    print(f"Loading and sampling the dataset from: {DATASET_PATH}...")
     evaluation_data = load_and_sample_dataset(DATASET_PATH, SAMPLE_SIZE)
 
     if not evaluation_data:
-        print("Aucune donnée n'a pu être chargée pour l'évaluation. Vérifiez le chemin du dataset et son contenu.")
+        print("No data could be loaded for the evaluation. Check the dataset path and its contents.")
     else:
-        print(f"Envoi de {len(evaluation_data)} articles à l'API pour évaluation ({API_URL})...")
+        print(f"Sending {len(evaluation_data)} articles to the API for evaluation ({API_URL})...")
         try:
             response = requests.post(API_URL, json=evaluation_data, timeout=300)
             response.raise_for_status()
             result = response.json()
-            print("Évaluation réussie !")
+            print("Evaluation succeeded!")
             print(f"Accuracy: {result.get('accuracy', 'N/A'):.4f}")
-            print(f"Nombre d'éléments évalués: {result.get('evaluated_items', 'N/A')}")
+            print(f"Number of evaluated items: {result.get('evaluated_items', 'N/A')}")
         except requests.exceptions.RequestException as e:
-            print(f"Erreur lors de l'envoi de la requête d'évaluation: {e}")
+            print(f"Error while sending the evaluation request: {e}")
         except json.JSONDecodeError:
-            print(f"Erreur lors du décodage de la réponse JSON de l'API: {response.text}")
+            print(f"Error while decoding the JSON response from the API: {response.text}")
         except Exception as e:
-            print(f"Une erreur inattendue est survenue: {e}")
+            print(f"An unexpected error occurred: {e}")

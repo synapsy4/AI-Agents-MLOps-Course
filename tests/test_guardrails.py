@@ -86,7 +86,7 @@ def test_tool_output_is_truncated_before_reaching_the_llm(monkeypatch):
     llm = recording_model(
         tool_call("BigLogSearch", {"query": "errors"}),
         AIMessage(content="done"),
-        AIMessage(content="Diagnostic final"),
+        AIMessage(content="Final diagnosis"),
     )
     result = build_diagnostic_agent(llm, [BigLogSearch]).invoke(alert_state())
     tool_msg = next(m for m in result["messages"] if isinstance(m, ToolMessage))
@@ -105,17 +105,17 @@ def test_step_limit_forces_a_partial_diagnosis(monkeypatch):
     llm = recording_model(
         tool_call("PrometheusQuery", {"query": "up"}, "c1"),
         tool_call("PrometheusQuery", {"query": "rate(cpu[5m])"}, "c2"),  # skipped: step limit
-        AIMessage(content="Résumé partiel : cpu=95%"),
+        AIMessage(content="Partial summary: cpu=95%"),
     )
     # Chapter 3 agent: no checkpointer
     state, reason = invoke_diagnosis(build_diagnostic_agent(llm, [PrometheusQuery]), alert_state())
 
     assert reason == "recursion_limit"
     assert tools_called(state["messages"]) == ["PrometheusQuery"]
-    assert state["final_result"] == "Résumé partiel : cpu=95%"
+    assert state["final_result"] == "Partial summary: cpu=95%"
     message = degraded_diagnosis_message(state)
     assert message.startswith("Partial diagnosis: the agent reached the step limit (AGENT_RECURSION_LIMIT=6)")
-    assert "Résumé partiel : cpu=95%" in message
+    assert "Partial summary: cpu=95%" in message
 
 
 def test_graph_recursion_error_gives_explicit_degraded_result(monkeypatch):
@@ -131,30 +131,30 @@ def test_graph_recursion_error_gives_explicit_degraded_result(monkeypatch):
 
 
 def test_normal_run_is_not_degraded():
-    llm = recording_model(AIMessage(content="ok"), AIMessage(content="Diagnostic final"))
+    llm = recording_model(AIMessage(content="ok"), AIMessage(content="Final diagnosis"))
     state, reason = invoke_diagnosis(build_diagnostic_agent(llm, [PrometheusQuery]), alert_state())
     assert reason is None
-    assert state["final_result"] == "Diagnostic final"
+    assert state["final_result"] == "Final diagnosis"
 
 
 def test_final_summary_receives_the_tool_results():
     llm = recording_model(
         tool_call("PrometheusQuery", {"query": "rate(cpu[5m])"}),
-        AIMessage(content="CPU saturé"),
-        AIMessage(content="Diagnostic final : CPU à 95 %"),
+        AIMessage(content="CPU saturated"),
+        AIMessage(content="Final diagnosis: CPU at 95%"),
     )
     result = build_diagnostic_agent(llm, [PrometheusQuery]).invoke(alert_state())
 
     summary_prompt = all_text(LLM_INPUTS[-1])
     assert "Prometheus data: cpu=95%" in summary_prompt
-    assert "Investigation notes: CPU saturé" in summary_prompt
+    assert "Investigation notes: CPU saturated" in summary_prompt
     assert result["prometheus_data"] == "cpu=95%"
     assert tools_called(result["messages"]) == ["PrometheusQuery"]
 
 
 def test_system_prompt_lists_the_available_metrics_and_labels():
     """The agent is told which PromQL/LogQL queries return data in this stack."""
-    llm = recording_model(AIMessage(content="ok"), AIMessage(content="Diagnostic final"))
+    llm = recording_model(AIMessage(content="ok"), AIMessage(content="Final diagnosis"))
     build_diagnostic_agent(llm, [PrometheusQuery]).invoke(alert_state())
 
     system_prompt = str(LLM_INPUTS[0][0].content)
@@ -217,7 +217,7 @@ def test_rate_limit_is_an_explicit_error_not_a_success(status):
 
 def test_rate_limit_on_the_summary_call_is_an_explicit_error():
     """The agent answers, then the provider refuses the final summary call."""
-    llm = RateLimitedFakeModel(messages=iter([AIMessage(content="CPU saturé")]), answers_before_error=1)
+    llm = RateLimitedFakeModel(messages=iter([AIMessage(content="CPU saturated")]), answers_before_error=1)
     with pytest.raises(LLMRateLimitError) as excinfo:
         build_diagnostic_agent(llm, [PrometheusQuery]).invoke(alert_state())
     assert excinfo.value.provider_status == 429
@@ -229,7 +229,7 @@ def test_last_step_asks_for_the_diagnosis_and_a_direct_answer_is_a_success(monke
     llm = recording_model(
         *[tool_call("PrometheusQuery", {"query": f"q{i}"}, f"c{i}") for i in range(1, 5)],
         AIMessage(content="Diagnostic direct : cpu=95%"),
-        AIMessage(content="Diagnostic final"),
+        AIMessage(content="Final diagnosis"),
     )
     state, reason = invoke_diagnosis(build_diagnostic_agent(llm, [PrometheusQuery]), alert_state())
 
@@ -237,7 +237,7 @@ def test_last_step_asks_for_the_diagnosis_and_a_direct_answer_is_a_success(monke
     assert all(LAST_STEP_INSTRUCTION not in all_text(call) for call in agent_calls[:4])
     assert agent_calls[4][-1].content == LAST_STEP_INSTRUCTION
     assert reason is None  # answered without a tool: "success", not "degraded"
-    assert state["final_result"] == "Diagnostic final"
+    assert state["final_result"] == "Final diagnosis"
     assert tools_called(state["messages"]) == ["PrometheusQuery"] * 4
     # The note goes to the LLM only: it is not stored in the graph state.
     assert LAST_STEP_INSTRUCTION not in all_text(state["messages"])
@@ -264,7 +264,7 @@ def test_prometheus_result_starts_with_its_query_even_when_truncated(monkeypatch
     llm = recording_model(
         tool_call("PrometheusQuery", {"query": promql, "time_range_minutes": 5, "step_seconds": 30}),
         AIMessage(content="ok"),
-        AIMessage(content="Diagnostic final"),
+        AIMessage(content="Final diagnosis"),
     )
     result = build_diagnostic_agent(llm, [mlops_tools.PrometheusQuery]).invoke(alert_state())
 
