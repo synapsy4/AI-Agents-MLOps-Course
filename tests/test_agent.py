@@ -14,15 +14,15 @@ import src.main as main_module
 from tests.conftest import tool_call
 from tools.calculator import Calculator, CalculatorInput
 
-SYSTEM_PROMPT = "Tu es un Calculateur Expert."
+SYSTEM_PROMPT = "You are an Expert Calculator."
 
 
 def calculator_tools():
     return [
         Tool(
-            name="Calculatrice",
+            name="Calculator",
             func=Calculator,
-            description="Évalue une expression mathématique, ex: 'sqrt(144) + 5'.",
+            description="Evaluates a mathematical expression, e.g. 'sqrt(144) + 5'.",
             args_schema=CalculatorInput,
         )
     ]
@@ -31,27 +31,27 @@ def calculator_tools():
 def test_compiled_graph_runs_react_loop(fake_model):
     """Compiled graph run: Reason -> Act (tool) -> Observe -> Answer."""
     llm = fake_model(
-        tool_call("Calculatrice", {"expression": "sqrt(144) + 5"}),
-        AIMessage(content="La réponse est 17.0"),
+        tool_call("Calculator", {"expression": "sqrt(144) + 5"}),
+        AIMessage(content="The answer is 17.0"),
     )
     agent = create_agent(llm, calculator_tools(), system_prompt=SYSTEM_PROMPT)
 
-    result = agent.invoke({"messages": [HumanMessage(content="Racine de 144 plus 5 ?")]})
+    result = agent.invoke({"messages": [HumanMessage(content="Square root of 144 plus 5?")]})
 
     tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
     assert [m.content for m in tool_messages] == ["17.0"]
-    assert result["messages"][-1].content == "La réponse est 17.0"
+    assert result["messages"][-1].content == "The answer is 17.0"
 
 
 def test_conditional_branch_two_paths(fake_model):
     """Branch 1: tool call. Branch 2: direct answer, no tool."""
     with_tool = create_agent(
-        fake_model(tool_call("Calculatrice", {"expression": "2 + 2"}), AIMessage(content="4")),
+        fake_model(tool_call("Calculator", {"expression": "2 + 2"}), AIMessage(content="4")),
         calculator_tools(),
     ).invoke({"messages": [HumanMessage(content="2 + 2 ?")]})
     without_tool = create_agent(
-        fake_model(AIMessage(content="Oui, le ciel est bleu.")), calculator_tools()
-    ).invoke({"messages": [HumanMessage(content="Le ciel est-il bleu ?")]})
+        fake_model(AIMessage(content="Yes, the sky is blue.")), calculator_tools()
+    ).invoke({"messages": [HumanMessage(content="Is the sky blue?")]})
 
     assert any(isinstance(m, ToolMessage) for m in with_tool["messages"])
     assert not any(isinstance(m, ToolMessage) for m in without_tool["messages"])
@@ -60,8 +60,8 @@ def test_conditional_branch_two_paths(fake_model):
 def test_loop_stops_when_model_stops_calling_tools(fake_model):
     """The ReAct loop chains several tool calls and stops when there are no tool_calls."""
     llm = fake_model(
-        tool_call("Calculatrice", {"expression": "123 * 456"}, "c1"),
-        tool_call("Calculatrice", {"expression": "56088 + 789"}, "c2"),
+        tool_call("Calculator", {"expression": "123 * 456"}, "c1"),
+        tool_call("Calculator", {"expression": "56088 + 789"}, "c2"),
         AIMessage(content="56877"),
     )
     result = create_agent(llm, calculator_tools()).invoke(
@@ -75,22 +75,22 @@ def test_recursion_limit_stops_runaway_loop(fake_model):
     """recursion_limit (see course, part 2) stops an infinite loop."""
     from langgraph.errors import GraphRecursionError
 
-    llm = fake_model(*[tool_call("Calculatrice", {"expression": "1 + 1"}, f"c{i}") for i in range(50)])
+    llm = fake_model(*[tool_call("Calculator", {"expression": "1 + 1"}, f"c{i}") for i in range(50)])
     agent = create_agent(llm, calculator_tools())
     with pytest.raises(GraphRecursionError):
-        agent.invoke({"messages": [HumanMessage(content="boucle")]}, config={"recursion_limit": 5})
+        agent.invoke({"messages": [HumanMessage(content="loop")]}, config={"recursion_limit": 5})
 
 
 def test_human_in_the_loop_interrupt_and_resume(fake_model):
     """interrupt() before the tool, resume with Command(resume=...)."""
     llm = fake_model(
-        tool_call("Calculatrice", {"expression": "789 - 123"}),
+        tool_call("Calculator", {"expression": "789 - 123"}),
         AIMessage(content="666"),
     )
     agent = create_agent(
         llm,
         calculator_tools(),
-        middleware=[HumanInTheLoopMiddleware(interrupt_on={"Calculatrice": True})],
+        middleware=[HumanInTheLoopMiddleware(interrupt_on={"Calculator": True})],
         checkpointer=InMemorySaver(),
     )
     config = {"configurable": {"thread_id": "hitl"}}
@@ -106,25 +106,25 @@ def test_human_in_the_loop_interrupt_and_resume(fake_model):
 
 def test_checkpointer_persists_between_two_calls(fake_model):
     """Two invokes on the same thread_id: the history is kept."""
-    llm = fake_model(AIMessage(content="Bonjour Alice"), AIMessage(content="Tu t'appelles Alice"))
+    llm = fake_model(AIMessage(content="Hello Alice"), AIMessage(content="Your name is Alice"))
     agent = create_agent(llm, calculator_tools(), checkpointer=InMemorySaver())
-    config = {"configurable": {"thread_id": "memoire"}}
+    config = {"configurable": {"thread_id": "memory"}}
 
-    agent.invoke({"messages": [HumanMessage(content="Je m'appelle Alice")]}, config)
-    second = agent.invoke({"messages": [HumanMessage(content="Comment je m'appelle ?")]}, config)
+    agent.invoke({"messages": [HumanMessage(content="My name is Alice")]}, config)
+    second = agent.invoke({"messages": [HumanMessage(content="What is my name?")]}, config)
 
     humans = [m.content for m in second["messages"] if isinstance(m, HumanMessage)]
-    assert humans == ["Je m'appelle Alice", "Comment je m'appelle ?"]
-    other_thread = agent.get_state({"configurable": {"thread_id": "autre"}})
+    assert humans == ["My name is Alice", "What is my name?"]
+    other_thread = agent.get_state({"configurable": {"thread_id": "other"}})
     assert not other_thread.values
 
 
 def test_main_runs_end_to_end_with_fake_llm(fake_model, monkeypatch, capsys):
     """src/main.py runs end to end; the model comes from GROQ_MODEL_NAME."""
     answers = [
-        tool_call("Calculatrice", {"expression": "sqrt(144) + 5"}),
+        tool_call("Calculator", {"expression": "sqrt(144) + 5"}),
         AIMessage(content="17.0"),
-    ] + [AIMessage(content=f"réponse {i}") for i in range(5)]
+    ] + [AIMessage(content=f"answer {i}") for i in range(5)]
     captured = {}
 
     def fake_chat_openai(**kwargs):
@@ -134,7 +134,7 @@ def test_main_runs_end_to_end_with_fake_llm(fake_model, monkeypatch, capsys):
         return llm
 
     monkeypatch.setenv("GROQ_API_KEY", "fake-key")
-    monkeypatch.setenv("GROQ_MODEL_NAME", "mon-modele")
+    monkeypatch.setenv("GROQ_MODEL_NAME", "my-model")
     monkeypatch.setattr(main_module, "load_dotenv", lambda **_: None, raising=False)
     monkeypatch.setattr(main_module, "ChatOpenAI", fake_chat_openai)
     monkeypatch.chdir(os.path.dirname(os.path.dirname(__file__)))
@@ -142,9 +142,9 @@ def test_main_runs_end_to_end_with_fake_llm(fake_model, monkeypatch, capsys):
     main_module.main()
 
     out = capsys.readouterr().out
-    assert captured["model"] == "mon-modele"
-    assert "Réponse finale de l'agent: 17.0" in out
-    assert "Fin des tests de l'agent" in out
+    assert captured["model"] == "my-model"
+    assert "Agent's final answer: 17.0" in out
+    assert "End of agent tests" in out
 
 
 @pytest.mark.live
@@ -159,7 +159,7 @@ def test_live_agent_uses_calculator():
         base_url=os.getenv("LLM_API_BASE", "https://api.groq.com/openai/v1"),
     )
     result = create_agent(llm, calculator_tools(), system_prompt=SYSTEM_PROMPT).invoke(
-        {"messages": [HumanMessage(content="Calcule (123 * 456) + 789")]}
+        {"messages": [HumanMessage(content="Calculate (123 * 456) + 789")]}
     )
     assert any(isinstance(m, ToolMessage) for m in result["messages"])
     digits = re.sub(r"\D", "", result["messages"][-1].content)  # "56 877" (U+202F), "56,877"...

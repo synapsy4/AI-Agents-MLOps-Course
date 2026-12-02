@@ -19,7 +19,7 @@ AI-Agents-MLOps-Course/
 │ └── system_prompt.txt # Custom system prompt for the Calculator Agent's persona
 └── tools/
 ├── init.py
-└── calculator.py # Implementation of the 'Calculatrice' tool with numexp
+└── calculator.py # Implementation of the 'Calculator' tool with numexp
 ```
 
 ## How to Run the Project
@@ -83,20 +83,20 @@ While the agent runs, open your browser and navigate to [https://smith.langchain
 
 ```bash
 $ uv run python -m src.main
-... - INFO - Client Groq LLM 'openai/gpt-oss-20b' initialisé avec succès.
-... - INFO - 1 outils définis et prêts pour l'agent.
-... - INFO - Prompt système chargé depuis 'prompts/system_prompt.txt'.
-... - INFO - Agent ReAct LangGraph créé avec le LLM et l'outil Calculatrice.
+... - INFO - Groq LLM client 'openai/gpt-oss-20b' initialized successfully.
+... - INFO - 1 tools defined and ready for the agent.
+... - INFO - System prompt loaded from 'prompts/system_prompt.txt'.
+... - INFO - LangGraph ReAct agent created with the LLM and the Calculator tool.
 
---- Début des tests de l'agent (Calculatrice uniquement) ---
+--- Start of agent tests (Calculator only) ---
 
---- Question 1: Quelle est la racine carrée de 144 plus 5 ? ---
-... - INFO - Outil 'calculatrice' appelé avec l'expression: 'sqrt(144) + 5'
-... - INFO - Résultat de l'expression 'sqrt(144) + 5': 17.0
-Réponse finale de l'agent: La racine carrée de 144 plus 5 vaut **17**.
+--- Question 1: What is the square root of 144 plus 5? ---
+... - INFO - Tool 'calculator' called with the expression: 'sqrt(144) + 5'
+... - INFO - Result of the expression 'sqrt(144) + 5': 17.0
+Agent's final answer: The square root of 144 plus 5 is **17**.
 ---------------------------------
 ...
---- Fin des tests de l'agent ---
+--- End of agent tests ---
 ```
 
 Abridged: the agent is a LangGraph graph built by `langchain.agents.create_agent`, so the script prints the last message of the conversation instead of the old `Thought / Action / Observation` trace. The exact wording of the answers depends on the model.
