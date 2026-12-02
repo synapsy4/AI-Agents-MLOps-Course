@@ -93,7 +93,7 @@ class PredictionOutput(BaseModel):
     category: str
     score: float
 
-# Modèle de données pour l'évaluation
+# Data model for the evaluation
 class EvaluationItem(BaseModel):
     text: str
     true_label: str
