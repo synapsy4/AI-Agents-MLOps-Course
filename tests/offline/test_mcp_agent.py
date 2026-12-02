@@ -36,8 +36,8 @@ class _Resp:
 def agent_with_prometheus_call(fake_model):
     llm = fake_model(
         tool_call("PrometheusQuery", {"query": PROMQL, "time_range_minutes": 30}),
-        AIMessage(content="CPU élevé confirmé"),
-        AIMessage(content="Diagnostic final"),
+        AIMessage(content="High CPU confirmed"),
+        AIMessage(content="Final diagnosis"),
     )
     return build_diagnostic_agent(llm, [mlops_tools.PrometheusQuery])
 
